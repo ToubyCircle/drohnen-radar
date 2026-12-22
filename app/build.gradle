@@ -1,0 +1,40 @@
+plugins { id 'com.android.application' }
+
+def build = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
+android {
+    namespace 'de.drohnenradar'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'de.drohnenradar'
+        minSdk 26
+        targetSdk 34
+        versionCode build
+        versionName "${project.property('app.major')}.${build}"
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        // Fester Test-Schluessel, damit sich neue Versionen ueber alte installieren lassen.
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+    buildTypes { release { signingConfig signingConfigs.debug } }
+    lint {
+        textReport true
+        // Bewusst so: deutsche Texte im Code, Versionen werden von Hand angehoben
+        disable 'SetTextI18n', 'GradleDependency', 'OldTargetApi', 'AndroidGradlePluginVersion'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'org.osmdroid:osmdroid-android:6.1.20' // OpenStreetMap-Karte
+    testImplementation 'junit:junit:4.13.2'
+}

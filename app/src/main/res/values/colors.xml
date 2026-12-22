@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#FFFFFF</color>
+    <color name="line">#D5DBE1</color>
+    <color name="text">#12181E</color>
+    <color name="muted">#55616D</color>
+    <color name="drone">#0B5FCC</color>
+    <color name="pilot">#B34700</color>
+    <color name="warn">#B3261E</color>
+    <color name="selected">#E7F0FC</color>
+</resources>
