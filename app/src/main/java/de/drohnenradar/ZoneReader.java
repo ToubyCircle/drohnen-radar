@@ -11,8 +11,10 @@ import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Macht aus den Dateien der verschiedenen Anbieter einheitliche Zonen. */
 final class ZoneReader {
@@ -184,6 +186,34 @@ final class ZoneReader {
         if (l.optInt("unit") == 6) return "FL " + v;
         boolean ground = l.optInt("referenceDatum") == 0;
         return ground && v == 0 ? "Boden" : v + (l.optInt("unit") == 0 ? " m" : " ft") + (ground ? " über Grund" : " ü. M.");
+    }
+
+    // --- Deutschland: Textantwort der Plattform dipul ---
+
+    /** Je Zone ein Block "Results for FeatureType ..." mit Zeilen "feld = wert", getrennt durch Striche. */
+    static String german(String plain) throws IOException {
+        if (plain.contains("ServiceException")) throw new IOException(plain.replaceAll("<[^>]*>", " ").replaceAll("\\s+", " ").trim());
+        Set<String> lines = new LinkedHashSet<>();
+        String layer = "", name = "";
+        boolean open = false;
+        for (String raw : plain.split("\n")) {
+            String l = raw.trim();
+            if (l.startsWith("Results for FeatureType")) {
+                layer = l.replaceAll("^.*[:/]([^:/']+)'?:?$", "$1").replace('_', ' ').replace("ae", "ä").replace("oe", "ö");
+                if (!layer.isEmpty()) layer = layer.substring(0, 1).toUpperCase(Locale.GERMAN) + layer.substring(1);
+                name = "";
+                open = false;
+            } else if (l.startsWith("---")) {
+                if (open) lines.add(name.isEmpty() ? layer : name + " (" + layer + ")");
+                name = "";
+                open = false;
+            } else if (l.contains(" = ")) {
+                open = true;
+                String value = l.substring(l.indexOf(" = ") + 3).trim();
+                if (l.startsWith("name = ") && !value.equals("null")) name = value;
+            }
+        }
+        return String.join("\n", lines);
     }
 
     // --- Gemeinsames ---

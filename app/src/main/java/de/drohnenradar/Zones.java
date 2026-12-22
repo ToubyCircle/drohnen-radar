@@ -284,31 +284,17 @@ final class Zones {
         worker.execute(() -> {
             String result;
             double x = (Geo.x(lon) - 0.5) * Geo.EQUATOR, y = (0.5 - Geo.y(lat)) * Geo.EQUATOR, d = 50;
-            String url = GERMAN + "&request=GetFeatureInfo&feature_count=20&info_format=application/json&width=101&height=101&x=50&y=50&layers=" + GERMAN_LAYERS
+            String url = GERMAN + "&request=GetFeatureInfo&feature_count=20&info_format=text/plain&width=101&height=101&x=50&y=50&layers=" + GERMAN_LAYERS
                     + "&query_layers=" + GERMAN_LAYERS + String.format(Locale.US, "&bbox=%.2f,%.2f,%.2f,%.2f", x - d, y - d, x + d, y + d);
             try {
                 HttpURLConnection h = open(url);
-                try (InputStream in = body(h)) { result = german(text(in)); } finally { h.disconnect(); }
-            } catch (IOException | org.json.JSONException | RuntimeException e) {
+                try (InputStream in = body(h)) { result = ZoneReader.german(text(in)); } finally { h.disconnect(); }
+            } catch (IOException | RuntimeException e) {
                 Log.w(TAG, "dipul: " + e);
                 result = null;
             }
             String r = result;
             main.post(() -> answer.accept(r));
         });
-    }
-
-    static String german(String json) throws org.json.JSONException {
-        org.json.JSONArray f = new org.json.JSONObject(json).getJSONArray("features");
-        Set<String> lines = new LinkedHashSet<>();
-        for (int i = 0; i < f.length(); i++) {
-            org.json.JSONObject o = f.getJSONObject(i), p = o.getJSONObject("properties");
-            String id = o.optString("id"), type = p.optString("type_code", id.contains(".") ? id.substring(0, id.indexOf('.')) : id);
-            String name = p.isNull("name") ? "" : p.optString("name");
-            type = type.replace('_', ' ').toLowerCase(Locale.GERMAN);
-            if (!type.isEmpty()) type = type.substring(0, 1).toUpperCase(Locale.GERMAN) + type.substring(1);
-            lines.add(name.isEmpty() ? type : name + " (" + type + ")");
-        }
-        return String.join("\n", lines);
     }
 }

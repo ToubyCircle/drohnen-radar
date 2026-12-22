@@ -58,4 +58,12 @@ public class ZoneTest {
         assertEquals(1, z.size());
         assertEquals("Beschränkungsgebiet\nHöhe: Boden bis 3000 ft ü. M.", z.get(0).text);
     }
+
+    @Test public void germanAnswer() throws Exception {
+        String line = "--------------------------------------------\n";
+        String s = "Results for FeatureType 'https://dipul.de:kontrollzonen':\n" + line + "name = Berlin\ntype_code = KONTROLLZONE\n" + line
+                + "Results for FeatureType 'https://dipul.de:behoerden':\n" + line + "name = null\n" + line + "name = Rathaus\n" + line;
+        assertEquals("Berlin (Kontrollzonen)\nBehörden\nRathaus (Behörden)", ZoneReader.german(s));
+        assertEquals("", ZoneReader.german("no features were found\n"));
+    }
 }

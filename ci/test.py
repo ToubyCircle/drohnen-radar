@@ -70,9 +70,13 @@ def shows(part, seconds=15):
 W = 'https://uas-betrieb.de/geoservices/dipul/wms?service=WMS&version=1.1.1&srs=EPSG:3857&styles='
 def ask(url): return subprocess.run(['curl', '-s', '-m', '40', '-w', ' [%{http_code} %{content_type} %{size_download}]', url], capture_output=True).stdout.decode('utf8', 'replace')
 caps = ask('https://uas-betrieb.de/geoservices/dipul/wms?service=WMS&version=1.1.1&request=GetCapabilities')
-print('DIPUL', caps[-60:], 'EPSG:3857' in caps, 'application/json' in caps, re.findall(r'<Name>([^<]+)</Name>', caps))
-L = 'dipul:behoerden,dipul:kontrollzonen,dipul:flugbeschraenkungsgebiete'
-print('DIPUL-INFO', ask(W + '&request=GetFeatureInfo&feature_count=5&info_format=application/json&width=101&height=101&x=50&y=50&bbox=1489000,6894000,1489100,6894100&layers=' + L + '&query_layers=' + L)[:2500])
+info = caps[caps.find('<GetFeatureInfo>'):caps.find('</GetFeatureInfo>')]
+print('DIPUL', len(caps), 'EPSG:3857' in caps, re.findall(r'<Format>([^<]+)', info), re.findall(r'<Name>(?:dipul:)?([^<]+)</Name>', caps))
+L = 'dipul:behoerden,dipul:kontrollzonen,dipul:flugbeschraenkungsgebiete,dipul:diplomatische_vertretungen'
+for kind in ('text/plain', 'text/html'):
+    print('DIPUL-INFO', kind, ask(W + '&request=GetFeatureInfo&feature_count=5&info_format=' + kind + '&width=101&height=101&x=50&y=50&bbox=1489000,6894000,1489100,6894100&layers=' + L + '&query_layers=' + L)[:1500].replace('\n', ' ; ').replace('\r', ''))
+m = ask(W + '&request=GetMap&format=image/png&transparent=true&width=256&height=256&bbox=1480000,6884000,1500000,6904000&layers=' + L)
+print('DIPUL-KARTE', m[-60:].replace('\n', ' '))
 print(adb('install', '-g', 'drohnen-radar.apk', timeout=180))
 shell('settings', 'put', 'global', 'hide_error_dialogs', '1')
 shell('cmd', 'location', 'set-location-enabled', 'true')
