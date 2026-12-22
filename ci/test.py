@@ -26,13 +26,16 @@ def text(): return ' | '.join(t.replace('\n', ' ; ') for t, _ in screen())
 def photo(name):
     with open(f'bild-{name}.png', 'wb') as f: subprocess.run(['adb', 'exec-out', 'screencap', '-p'], stdout=f, timeout=60)
 
-def tap(part):
-    for label, (x1, y1, x2, y2) in screen():
-        if part.casefold() in label.casefold():
-            shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
-            time.sleep(2)
-            return
-    print('nicht gefunden:', part, '|', text())
+def tap(name):
+    """Wartet auf genau diese Beschriftung und tippt sie an."""
+    for _ in range(10):
+        for label, (x1, y1, x2, y2) in screen():
+            if name.casefold() in label.casefold().split(' / '):
+                shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+                time.sleep(2)
+                return
+        time.sleep(1)
+    print('nicht gefunden:', name, '|', text())
 
 def colours():
     """Zaehlt Bildpunkte: Symbole der Drohnen und Piloten sowie Farbvielfalt der Karte."""
