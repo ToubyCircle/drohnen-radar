@@ -186,8 +186,10 @@ public class MainActivity extends Activity {
     }
 
     private final Runnable refresh = new Runnable() {
+        private boolean texts;
         @Override public void run() {
-            show();
+            texts = !texts; // Karte jede Sekunde, Texte ruhiger alle zwei
+            if (texts) show(); else map.invalidate();
             main.postDelayed(this, 1000);
         }
     };
@@ -351,13 +353,13 @@ public class MainActivity extends Activity {
 
         String problem = problem();
         long active = drones.stream().filter(d -> !d.stale(now)).count();
-        toggle.setText(ScanService.running ? "Beenden" : "Starten");
+        set(toggle, ScanService.running ? "Beenden" : "Starten");
         status.setTextColor(getColor(problem != null ? R.color.warn : R.color.text));
-        status.setText(problem != null ? problem : !ScanService.running ? "Suche ist aus"
+        set(status, problem != null ? problem : !ScanService.running ? "Suche ist aus"
                 : active == 0 ? "Suche läuft …" : active == 1 ? "1 Drohne in Reichweite" : active + " Drohnen in Reichweite");
 
         empty.setVisibility(drones.isEmpty() ? View.VISIBLE : View.GONE);
-        empty.setText("Noch keine Drohne empfangen.\n\nDie App zeigt nur Drohnen, die Remote ID senden. Viele kleine und selbst gebaute Drohnen tun das nicht."
+        set(empty, "Noch keine Drohne empfangen.\n\nDie App zeigt nur Drohnen, die Remote ID senden. Viele kleine und selbst gebaute Drohnen tun das nicht."
                 + "\n\nZum Ausprobieren: ⋮ → Demo starten");
         for (Drone d : new ArrayList<>(rows.keySet())) if (!drones.contains(d)) list.removeView(rows.remove(d).box);
         for (int i = drones.size() - 1; i >= 0; i--) { // neueste zuletzt eingefuegt, also oben
@@ -411,20 +413,20 @@ public class MainActivity extends Activity {
         void update(long now) {
             boolean open = d == selected, stale = d.stale(now);
             box.setBackgroundColor(getColor(open ? R.color.selected : R.color.surface));
-            name.setText(d.name());
+            set(name, d.name());
             name.setTextColor(getColor(d.status == 3 ? R.color.warn : stale ? R.color.muted : R.color.text));
-            age.setText(Geo.ago(now - d.lastSeen));
+            set(age, Geo.ago(now - d.lastSeen));
             String away = Radar.I.fromMe(d.lat, d.lon);
             line.setTextColor(getColor(stale ? R.color.muted : R.color.text));
-            line.setText(!d.hasPosition() ? "Noch keine Position" : (away.isEmpty() ? "" : away + " · ")
+            set(line, !d.hasPosition() ? "Noch keine Position" : (away.isEmpty() ? "" : away + " · ")
                     + "Höhe " + Geo.metres(Double.isNaN(d.height) ? d.bestAltitude() : d.height) + (Double.isNaN(d.height) ? " ü. M." : "") + " · " + Geo.kmh(d.speed));
             more.setVisibility(open ? View.VISIBLE : View.GONE);
             actions.setVisibility(open ? View.VISIBLE : View.GONE);
             if (!open) return;
             toDrone.setVisibility(d.hasPosition() ? View.VISIBLE : View.GONE);
             toPilot.setVisibility(d.hasPilot() ? View.VISIBLE : View.GONE);
-            toPilot.setText(d.pilotLabel() + " in Karten-App");
-            more.setText(details());
+            set(toPilot, d.pilotLabel() + " in Karten-App");
+            set(more, details());
         }
 
         private String details() {
@@ -469,6 +471,9 @@ public class MainActivity extends Activity {
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+
+    /** Schreibt nur bei Aenderung, sonst meldet Android jedes Mal eine neue Ansicht. */
+    private static void set(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     private TextView text(int size, int colour) {
         TextView t = new TextView(this);

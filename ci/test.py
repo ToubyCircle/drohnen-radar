@@ -10,8 +10,8 @@ def adb(*a, timeout=60):
 def shell(*a): return adb('shell', *a)
 
 def screen():
-    for _ in range(8):
-        if 'dumped' in shell('uiautomator', 'dump', '/sdcard/ui.xml'):
+    for _ in range(4):
+        if 'dumped' in adb('shell', 'uiautomator', 'dump', '/sdcard/ui.xml', timeout=25):
             out = []
             for node in re.findall(r'<node [^>]*>', shell('cat', '/sdcard/ui.xml')):
                 texts = [re.search(k + r'="([^"]*)"', node)[1] for k in (' text', 'content-desc')]
@@ -28,7 +28,7 @@ def photo(name):
 
 def tap(name):
     """Wartet auf genau diese Beschriftung und tippt sie an."""
-    for _ in range(10):
+    for _ in range(6):
         for label, (x1, y1, x2, y2) in screen():
             if name.casefold() in label.casefold().split(' / '):
                 shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
