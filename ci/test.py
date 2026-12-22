@@ -28,7 +28,7 @@ def photo(name):
 
 def tap(part):
     for label, (x1, y1, x2, y2) in screen():
-        if part.lower() in label.lower():
+        if part.casefold() in label.casefold():
             shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
             time.sleep(2)
             return
