@@ -15,6 +15,7 @@ final class Radar {
     final List<Drone> drones = new ArrayList<>(); // neueste zuerst
     private final Map<String, Drone> sources = new HashMap<>();
     double myLat = Double.NaN, myLon = Double.NaN;
+    long myTime; // wann der eigene Standort gemessen wurde
 
     /**
      * @param source Absender im jeweiligen Funkweg, z. B. "bt:" + MAC

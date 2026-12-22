@@ -5,12 +5,14 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
-import android.content.res.ColorStateList;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.net.wifi.WifiManager;
@@ -20,9 +22,13 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.format.DateUtils;
+import android.text.util.Linkify;
 import android.view.Gravity;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.PopupMenu;
@@ -31,9 +37,13 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import org.osmdroid.config.IConfigurationProvider;
+import org.osmdroid.tileprovider.MapTileProviderBasic;
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.tileprovider.tilesource.XYTileSource;
+import org.osmdroid.tileprovider.util.SimpleInvalidationHandler;
 import org.osmdroid.util.BoundingBox;
 import org.osmdroid.util.GeoPoint;
+import org.osmdroid.util.MapTileIndex;
 import org.osmdroid.views.CustomZoomButtonsController;
 import org.osmdroid.views.MapView;
 import org.osmdroid.views.overlay.CopyrightOverlay;
@@ -45,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class MainActivity extends Activity {
     // Bleiben beim Drehen und Aufklappen erhalten
@@ -59,7 +70,14 @@ public class MainActivity extends Activity {
     private DroneOverlay overlay;
     private LinearLayout list;
     private TextView status, empty, toggle;
-    private boolean asked;
+    private ZoneOverlay zones;
+    private TilesOverlay german;
+    private MapTileProviderBasic germanTiles;
+    private TextView credit, zoneLine;
+    private boolean asked, locating;
+    /** Karte soll zum eigenen Standort springen, sobald er feststeht. */
+    private boolean jump;
+    private static long left = -1;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -101,18 +119,45 @@ public class MainActivity extends Activity {
         overlay.selected = selected;
         CopyrightOverlay copyright = new CopyrightOverlay(this);
         copyright.setTextColor(getColor(R.color.muted));
+        germanTiles = new MapTileProviderBasic(getApplicationContext(), new XYTileSource("dipul", 8, 18, 256, ".png", new String[]{""}) {
+            @Override public String getTileURLString(long tile) {
+                double n = 1 << MapTileIndex.getZoom(tile), size = Geo.EQUATOR / n;
+                double west = MapTileIndex.getX(tile) * size - Geo.EQUATOR / 2, north = Geo.EQUATOR / 2 - MapTileIndex.getY(tile) * size;
+                if (!Zones.inGermany(Geo.lat((MapTileIndex.getY(tile) + 0.5) / n), Geo.lon((MapTileIndex.getX(tile) + 0.5) / n))) return null;
+                return Zones.GERMAN + "&request=GetMap&format=image/png&transparent=true&width=512&height=512&layers=" + Zones.GERMAN_LAYERS
+                        + String.format(Locale.US, "&bbox=%.2f,%.2f,%.2f,%.2f", west, north - size, west + size, north);
+            }
+        });
+        germanTiles.getTileRequestCompleteHandlers().add(new SimpleInvalidationHandler(map));
+        german = new TilesOverlay(germanTiles, this);
+        german.setLoadingBackgroundColor(Color.TRANSPARENT);
+        german.setLoadingLineColor(Color.TRANSPARENT);
+        map.getOverlays().add(german);
+        zones = new ZoneOverlay(this, this::zonesAt);
+        map.getOverlays().add(zones);
         map.getOverlays().add(copyright);
         map.getOverlays().add(overlay);
         if (centre != null) {
             map.getController().setZoom(zoom);
             map.getController().setCenter(centre);
         } else {
-            map.getController().setZoom(4.0);
-            map.getController().setCenter(new GeoPoint(47.0, 8.5));
+            SharedPreferences last = Here.prefs(this); // bis der Standort feststeht, der letzte bekannte
+            boolean known = last.contains("lat");
+            map.getController().setZoom(known ? nearZoom(last.getFloat("lat", 0)) : 4.0);
+            map.getController().setCenter(new GeoPoint(last.getFloat("lat", 47), last.getFloat("lon", 8.5f)));
         }
+
+        map.setOnTouchListener((v, e) -> { // wer die Karte selbst bewegt, wird nicht mehr zurueckgeholt
+            if (e.getActionMasked() == MotionEvent.ACTION_MOVE) jump = false;
+            return false;
+        });
 
         FrameLayout area = new FrameLayout(this);
         area.addView(map, new FrameLayout.LayoutParams(-1, -1));
+        credit = text(12, R.color.text);
+        credit.setPadding(dp(8), dp(4), dp(8), dp(4));
+        credit.setBackgroundColor((getColor(R.color.surface) & 0xFFFFFF) | 0xCC000000);
+        area.addView(credit, new FrameLayout.LayoutParams(-2, -2, Gravity.START | Gravity.TOP));
         LinearLayout buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.VERTICAL);
         buttons.addView(round("◎", "Mein Standort", v -> centreMe(true)));
@@ -141,6 +186,10 @@ public class MainActivity extends Activity {
         more.setContentDescription("Mehr");
         bar.addView(more);
         panel.addView(bar);
+        zoneLine = text(15, R.color.zone_air);
+        zoneLine.setPadding(dp(16), dp(4), dp(16), dp(12));
+        zoneLine.setOnClickListener(v -> zonesAt(new GeoPoint(Radar.I.myLat, Radar.I.myLon)));
+        panel.addView(zoneLine);
         panel.addView(divider());
 
         list = new LinearLayout(this);
@@ -157,9 +206,28 @@ public class MainActivity extends Activity {
 
     // --- Lebenslauf ---
 
+    @Override protected void onStart() {
+        super.onStart();
+        // Beim Oeffnen und nach laengerer Pause zum Standort, nicht aber beim Drehen
+        if (left < 0 || SystemClock.elapsedRealtime() - left > 30_000) jump = true;
+        ZoneJob.schedule(this);
+    }
+
+    @Override protected void onStop() {
+        left = isChangingConfigurations() ? Long.MAX_VALUE / 2 : SystemClock.elapsedRealtime();
+        super.onStop();
+    }
+
+    private void locate(boolean on) {
+        if (on == locating || on && !has(Manifest.permission.ACCESS_FINE_LOCATION)) return;
+        locating = on;
+        if (on) Here.start(this); else Here.stop();
+    }
+
     @Override protected void onResume() {
         super.onResume();
         map.onResume();
+        locate(true);
         if (!stoppedByUser && !ScanService.running) {
             if (allowed()) ScanService.start(this);
             else if (!asked) ask();
@@ -169,7 +237,8 @@ public class MainActivity extends Activity {
 
     @Override protected void onPause() {
         main.removeCallbacks(refresh);
-        centre = new GeoPoint(map.getMapCenter());
+        locate(false);
+        centre = new GeoPoint(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude());
         zoom = map.getZoomLevelDouble();
         map.onPause();
         super.onPause();
@@ -177,6 +246,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onDestroy() {
         map.onDetach();
+        germanTiles.detach();
         super.onDestroy();
     }
 
@@ -217,6 +287,7 @@ public class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code, String[] names, int[] results) {
         super.onRequestPermissionsResult(code, names, results);
+        locate(true);
         if (allowed()) ScanService.start(this);
     }
 
@@ -264,13 +335,17 @@ public class MainActivity extends Activity {
         PopupMenu m = new PopupMenu(this, anchor);
         m.getMenu().add(0, 1, 0, Demo.on ? "Demo beenden" : "Demo starten");
         m.getMenu().add(0, 2, 1, "Neue Drohnen melden").setCheckable(true).setChecked(ScanService.alerts(this));
-        m.getMenu().add(0, 3, 2, "Liste leeren");
-        m.getMenu().add(0, 4, 3, "Diagnose");
+        m.getMenu().add(0, 5, 2, "Flugzonen zeigen").setCheckable(true).setChecked(Zones.visible(this));
+        m.getMenu().add(0, 6, 3, "Stand der Flugzonen");
+        m.getMenu().add(0, 3, 4, "Liste leeren");
+        m.getMenu().add(0, 4, 5, "Diagnose");
         m.setOnMenuItemClickListener(i -> {
             switch (i.getItemId()) {
                 case 1: demo(); break;
                 case 2: getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("melden", !i.isChecked()).apply(); break;
                 case 3: Demo.on = false; Radar.I.clear(false); break;
+                case 5: Zones.prefs(this).edit().putBoolean("zeigen", !i.isChecked()).apply(); break;
+                case 6: zoneInfo(); break;
                 default: diagnosis();
             }
             show();
@@ -305,10 +380,15 @@ public class MainActivity extends Activity {
 
     // --- Karte ---
 
+    /** Rund 2 km auf der schmaleren Seite: so weit reicht der Empfang, und Strassen bleiben lesbar. */
+    private double nearZoom(double lat) {
+        Configuration c = getResources().getConfiguration();
+        return Geo.zoomFor(lat, 2000, Math.min(c.screenWidthDp, c.screenHeightDp));
+    }
+
     private void centreMe(boolean say) {
         if (Radar.I.knowsMe()) {
-            map.getController().setZoom(Math.max(15.0, map.getZoomLevelDouble()));
-            map.getController().animateTo(new GeoPoint(Radar.I.myLat, Radar.I.myLon));
+            map.getController().animateTo(new GeoPoint(Radar.I.myLat, Radar.I.myLon), nearZoom(Radar.I.myLat), 500L);
         } else if (say) Toast.makeText(this, "Noch kein Standort", Toast.LENGTH_SHORT).show();
     }
 
@@ -338,15 +418,109 @@ public class MainActivity extends Activity {
         if (row != null) row.box.post(() -> row.box.requestRectangleOnScreen(new android.graphics.Rect(0, 0, row.box.getWidth(), row.box.getHeight())));
     }
 
+    // --- Flugzonen ---
+
+    private void showZones() {
+        boolean on = Zones.visible(this);
+        double lat = map.getMapCenter().getLatitude(), lon = map.getMapCenter().getLongitude();
+        boolean near = map.getZoomLevelDouble() >= ZoneOverlay.MIN_ZOOM;
+        zones.setEnabled(on);
+        german.setEnabled(on && near && Zones.inGermany(lat, lon));
+        credit.setVisibility(on ? View.VISIBLE : View.GONE);
+        set(credit, !near ? "Für Flugzonen näher heranzoomen" : Zones.busy ? "Flugzonen werden geladen …"
+                : "Flugzonen: " + (Zones.inSwitzerland(lat, lon) ? "BAZL" + (Zones.inGermany(lat, lon) ? ", DFS, BKG 2026" : "") : Zones.inGermany(lat, lon) ? "Geodaten DFS, BKG 2026"
+                : Zones.inNewZealand(lat, lon) ? "OurAirports, Crown Copyright DOC" : "nur Flugplätze (OurAirports)"));
+        List<Zone> here = on ? Zones.at(Radar.I.myLat, Radar.I.myLon) : new ArrayList<>();
+        zoneLine.setVisibility(here.isEmpty() ? View.GONE : View.VISIBLE);
+        if (!here.isEmpty()) set(zoneLine, "Du bist in: " + here.get(0).name + " (" + here.get(0).kindName() + ")" + (here.size() > 1 ? " und " + (here.size() - 1) + (here.size() == 2 ? " weiteren Zone" : " weiteren Zonen") : ""));
+        if (on) Zones.keepFresh(this, places(lat, lon, near), false, null);
+    }
+
+    private List<double[]> places(double lat, double lon, boolean near) {
+        List<double[]> p = new ArrayList<>();
+        if (Radar.I.knowsMe()) p.add(new double[]{Radar.I.myLat, Radar.I.myLon});
+        if (near) {
+            p.add(new double[]{lat, lon});
+            if (map.getZoomLevelDouble() >= 9.5) { // Ecken der Karte, falls sie in ein Nachbarfeld ragen
+                BoundingBox b = map.getBoundingBox();
+                for (double y : new double[]{b.getLatNorth(), b.getLatSouth()}) for (double x : new double[]{b.getLonWest(), b.getLonEast()}) p.add(new double[]{y, x});
+            }
+        }
+        return p;
+    }
+
+    private void zonesAt(GeoPoint p) {
+        double lat = p.getLatitude(), lon = p.getLongitude();
+        StringBuilder s = new StringBuilder();
+        List<Zone> found = Zones.at(lat, lon);
+        for (Zone z : found.subList(0, Math.min(10, found.size()))) s.append(z.name).append("\n").append(z.kindName()).append(z.text.isEmpty() ? "" : "\n" + z.text)
+                .append("\nQuelle: ").append(z.source).append("\n\n");
+        if (Zones.inGermany(lat, lon) && Zones.online(this)) {
+            Zones.askGermany(lat, lon, answer -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (answer != null && !answer.isEmpty()) s.append(answer).append("\nQuelle Geodaten: DFS, BKG 2026\n\n");
+                zoneDialog(s);
+            });
+        } else zoneDialog(s);
+    }
+
+    private void zoneDialog(StringBuilder s) {
+        if (s.length() == 0) { Toast.makeText(this, "Hier ist keine Zone bekannt. Das ist keine Freigabe.", Toast.LENGTH_LONG).show(); return; }
+        AlertDialog d = new AlertDialog.Builder(this).setTitle("Flugzonen an dieser Stelle").setMessage(s.toString().trim()).setPositiveButton("Schließen", null).show();
+        TextView message = d.findViewById(android.R.id.message);
+        if (message != null) Linkify.addLinks(message, Linkify.WEB_URLS);
+    }
+
+    private void zoneInfo() {
+        StringBuilder s = new StringBuilder();
+        Map<String, Long> times = new TreeMap<>();
+        for (Map.Entry<String, ?> e : Zones.prefs(this).getAll().entrySet())
+            if (e.getValue() instanceof Long) times.merge(Zones.title(e.getKey()), (Long) e.getValue(), Math::max);
+        for (Map.Entry<String, Long> e : times.entrySet())
+            s.append(e.getKey()).append(": ").append(DateUtils.getRelativeTimeSpanString(e.getValue(), System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)).append('\n');
+        if (times.isEmpty()) s.append("Noch nichts geladen. Dafür ist einmal Internet nötig.\n");
+        if (!Zones.lastError.isEmpty()) s.append("Letzter Fehler: ").append(Zones.lastError).append('\n');
+        boolean key = !Zones.prefs(this).getString("openaip", "").isEmpty();
+        s.append("Deutschland (dipul): direkt in der Karte\n\nRot: Luftverkehr und Sicherheit. Violett: Schutzgebiete.\n\n"
+                + "Die App aktualisiert sich bei Internetzugriff selbst. Die Karte ist unvollständig und ersetzt nicht die amtliche Auskunft vor dem Flug. "
+                + "In Deutschland fehlen zum Beispiel Wohngebiete, Bahnlinien und Autobahnen.\n\n"
+                + (key ? "OpenAIP ist eingerichtet." : "Kontrollzonen und militärische Gebiete außerhalb der Schweiz und Deutschlands kommen von OpenAIP. Dafür brauchst du einen kostenlosen Schlüssel von openaip.net."));
+        new AlertDialog.Builder(this).setTitle("Stand der Flugzonen").setMessage(s).setPositiveButton("Schließen", null)
+                .setNeutralButton("OpenAIP-Schlüssel", (d, w) -> askKey())
+                .setNegativeButton("Aktualisieren", (d, w) -> refreshZones()).show();
+    }
+
+    private void refreshZones() {
+        if (!Zones.online(this)) { Toast.makeText(this, "Kein Internet", Toast.LENGTH_SHORT).show(); return; }
+        Zones.keepFresh(this, places(map.getMapCenter().getLatitude(), map.getMapCenter().getLongitude(), true), true, () ->
+                Toast.makeText(getApplicationContext(), Zones.lastError.isEmpty() ? "Flugzonen sind aktuell" : Zones.lastError, Toast.LENGTH_LONG).show());
+    }
+
+    private void askKey() {
+        EditText input = new EditText(this);
+        input.setSingleLine();
+        input.setHint("API-Schlüssel von openaip.net");
+        input.setText(Zones.prefs(this).getString("openaip", ""));
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(dp(20), dp(8), dp(20), 0);
+        box.addView(input);
+        new AlertDialog.Builder(this).setTitle("OpenAIP-Schlüssel").setView(box).setNegativeButton("Abbrechen", null)
+                .setPositiveButton("Speichern", (d, w) -> {
+                    Zones.prefs(this).edit().putString("openaip", input.getText().toString().trim()).apply();
+                    refreshZones();
+                }).show();
+    }
+
     // --- Anzeige ---
 
     private void show() {
         long now = SystemClock.elapsedRealtime();
-        if (centre == null && Radar.I.knowsMe()) { // beim ersten Standort einmal dorthin springen
-            centre = new GeoPoint(Radar.I.myLat, Radar.I.myLon);
-            map.getController().setZoom(15.5);
-            map.getController().setCenter(centre);
+        if (jump && Radar.I.knowsMe()) {
+            map.getController().setZoom(nearZoom(Radar.I.myLat));
+            map.getController().setCenter(new GeoPoint(Radar.I.myLat, Radar.I.myLon));
+            jump = now - Radar.I.myTime > 20_000; // war es ein alter Wert, beim frischen noch einmal
         }
+        showZones();
         List<Drone> drones = Radar.I.drones;
         if (selected != null && !drones.contains(selected)) selected = null;
         overlay.selected = selected;
@@ -438,6 +612,8 @@ public class MainActivity extends Activity {
             add(s, "Höhe GPS", Double.isNaN(d.altitude) ? "" : Geo.metres(d.altitude));
             add(s, "Steigt/sinkt", Double.isNaN(d.climb) ? "" : String.format(Locale.GERMAN, "%+.1f m/s", d.climb));
             add(s, "Flugrichtung", Double.isNaN(d.heading) ? "" : Geo.compass(d.heading) + " (" + Math.round(d.heading) + "°)");
+            List<Zone> in = Zones.at(d.lat, d.lon);
+            if (!in.isEmpty()) add(s, "Fliegt in", in.get(0).name + " (" + in.get(0).kindName() + ")" + (in.size() > 1 ? " und " + (in.size() - 1) + " weiteren Zonen" : ""));
             add(s, "Bauart", d.typeName());
             add(s, "EU-Klasse", d.className());
             add(s, "Seriennummer", d.serial);

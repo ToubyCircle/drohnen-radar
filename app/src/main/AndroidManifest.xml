@@ -38,5 +38,9 @@
             android:name=".ScanService"
             android:exported="false"
             android:foregroundServiceType="location" />
+        <service
+            android:name=".ZoneJob"
+            android:exported="true"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 </manifest>

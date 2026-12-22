@@ -8,4 +8,6 @@
     <color name="pilot">#FF9D5C</color>
     <color name="warn">#FF8A80</color>
     <color name="selected">#1E2D40</color>
+    <color name="zone_air">#FF6B61</color>
+    <color name="zone_nature">#C79BE8</color>
 </resources>

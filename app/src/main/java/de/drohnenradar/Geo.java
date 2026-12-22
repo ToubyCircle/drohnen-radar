@@ -4,7 +4,23 @@ import java.util.Locale;
 
 /** Entfernungen und Richtungen samt Anzeige. */
 final class Geo {
+    static final double EQUATOR = 2 * Math.PI * 6378137;
+
     private Geo() {}
+
+    /** Web-Mercator, ganze Welt = 0 bis 1. */
+    static double x(double lon) { return (lon + 180) / 360; }
+    static double y(double lat) {
+        double s = Math.sin(Math.toRadians(Math.max(-85, Math.min(85, lat))));
+        return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI);
+    }
+    static double lon(double x) { return x * 360 - 180; }
+    static double lat(double y) { return Math.toDegrees(2 * Math.atan(Math.exp((0.5 - y) * 2 * Math.PI)) - Math.PI / 2); }
+
+    /** Zoomstufe, bei der die angegebene Strecke auf die Breite passt (Kacheln zu 256 dp). */
+    static double zoomFor(double lat, double metres, double widthDp) {
+        return Math.log(EQUATOR * Math.cos(Math.toRadians(lat)) * widthDp / 256 / metres) / Math.log(2);
+    }
 
     static double distance(double lat1, double lon1, double lat2, double lon2) {
         double a = Math.toRadians(lat1), b = Math.toRadians(lat2);

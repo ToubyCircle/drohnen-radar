@@ -27,12 +27,26 @@ Android erlaubt die WLAN-Suche nur etwa alle 30 Sekunden. Schneller geht es, wen
 
 **Grenzen:** Drohnen ohne Remote ID bleiben unsichtbar, darunter viele unter 250 g und die meisten Eigenbauten. Die Angaben sind nicht fälschungssicher. Verschlüsselte Steuer- und Bildsignale werden nicht gelesen. Die App speichert keine Drohnen dauerhaft: Nach 15 Minuten ohne Empfang werden sie vergessen.
 
+## Flugzonen
+
+| Gebiet | Quelle | Aktualisierung |
+|---|---|---|
+| Schweiz, Liechtenstein | BAZL, amtliche UAS-Gebiete | alle 6 Stunden |
+| Deutschland | dipul (Geodaten: DFS, BKG), nur für nicht kommerzielle Apps | direkt beim Ansehen |
+| Neuseeland | Schutzgebiete des Department of Conservation (CC BY 4.0) | wöchentlich |
+| weltweit | Flugplätze von OurAirports als Kreis (Neuseeland 4 km ab geschätzter Platzgrenze, sonst 5 km) | wöchentlich |
+| weltweit, optional | Lufträume von OpenAIP mit eigenem kostenlosem Schlüssel | täglich |
+
+Geladen wird nur für die Gegend um den eigenen Standort und den Kartenausschnitt, danach auch ohne Internet verfügbar. Die Karte ist unvollständig und ersetzt nicht die amtliche Auskunft vor dem Flug.
+
 ## Aufbau
 
 - `RemoteId.java`: Decoder nach ASTM F3411 / prEN 4709-002
 - `Radar.java`, `Drone.java`: Stand aller Drohnen; legt mehrere Funkwege derselben Drohne zusammen
 - `ScanService.java`: Suche über Bluetooth, WLAN-Beacon und WLAN NAN, Benachrichtigungen
 - `MainActivity.java`, `DroneOverlay.java`: Karte und Liste
+- `Zones.java`, `ZoneReader.java`, `Zone.java`, `ZoneOverlay.java`, `ZoneJob.java`: Flugzonen laden, lesen und zeichnen
+- `Here.java`: eigener Standort
 - `Demo.java`: erfundene Drohnen
 
 Jeder Push auf `main` baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases.

@@ -20,9 +20,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.content.pm.ServiceInfo;
-import android.location.Location;
-import android.location.LocationListener;
-import android.location.LocationManager;
 import android.net.wifi.ScanResult;
 import android.net.wifi.WifiManager;
 import android.net.wifi.aware.AttachCallback;
@@ -32,7 +29,6 @@ import android.net.wifi.aware.SubscribeConfig;
 import android.net.wifi.aware.WifiAwareManager;
 import android.net.wifi.aware.WifiAwareSession;
 import android.os.Build;
-import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
@@ -68,10 +64,8 @@ public class ScanService extends Service {
     private WifiManager wifi;
     private WifiAwareManager aware;
     private WifiAwareSession awareSession;
-    private LocationManager location;
     private boolean attaching, listening;
     private long bleStarted, bleTried, wifiTried, nanTried;
-    private Location best;
 
     static void start(Context c) { c.startForegroundService(new Intent(c, ScanService.class)); }
     static void stop(Context c) { c.stopService(new Intent(c, ScanService.class)); }
@@ -112,18 +106,11 @@ public class ScanService extends Service {
         bluetooth = adapter(this);
         wifi = getApplicationContext().getSystemService(WifiManager.class);
         if (supportsNan(this)) aware = getSystemService(WifiAwareManager.class);
-        location = getSystemService(LocationManager.class);
         IntentFilter f = new IntentFilter(WifiManager.SCAN_RESULTS_AVAILABLE_ACTION);
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(wifiReceiver, f, RECEIVER_EXPORTED);
         else registerReceiver(wifiReceiver, f);
         listening = true;
-        for (String p : location.getAllProviders()) {
-            if (p.equals(LocationManager.PASSIVE_PROVIDER)) continue;
-            try {
-                located(location.getLastKnownLocation(p));
-                location.requestLocationUpdates(p, 3000, 3, locationListener, Looper.getMainLooper());
-            } catch (RuntimeException e) { Log.w(TAG, "Standort " + p, e); }
-        }
+        Here.start(this);
         tick.run();
     }
 
@@ -136,7 +123,7 @@ public class ScanService extends Service {
         nanOn = false;
         if (listening) {
             unregisterReceiver(wifiReceiver);
-            location.removeUpdates(locationListener);
+            Here.stop();
         }
         super.onDestroy();
     }
@@ -279,26 +266,6 @@ public class ScanService extends Service {
         nanOn = false;
         if (awareSession != null) awareSession.close();
         awareSession = null;
-    }
-
-    // --- Eigener Standort ---
-
-    private final LocationListener locationListener = new LocationListener() {
-        @Override public void onLocationChanged(Location l) { located(l); }
-        @Override public void onProviderEnabled(String p) {}
-        @Override public void onProviderDisabled(String p) {}
-        @SuppressWarnings("deprecation") // vor Android 10 noch Pflicht
-        @Override public void onStatusChanged(String p, int s, Bundle b) {}
-    };
-
-    private void located(Location l) {
-        if (l == null) return;
-        // Ungenaue Werte verdraengen gute erst, wenn diese veraltet sind
-        if (best != null && l.getAccuracy() > best.getAccuracy() * 2
-                && l.getElapsedRealtimeNanos() - best.getElapsedRealtimeNanos() < 20_000_000_000L) return;
-        best = l;
-        Radar.I.myLat = l.getLatitude();
-        Radar.I.myLon = l.getLongitude();
     }
 
     // --- Meldungen ---
