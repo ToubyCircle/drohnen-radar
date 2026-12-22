@@ -28,11 +28,27 @@ def photo(name):
 
 def tap(part):
     for label, (x1, y1, x2, y2) in screen():
-        if part in label:
+        if part.lower() in label.lower():
             shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
             time.sleep(2)
             return
     print('nicht gefunden:', part, '|', text())
+
+def colours():
+    """Zaehlt Bildpunkte: Symbole der Drohnen und Piloten sowie Farbvielfalt der Karte."""
+    raw = subprocess.run(['adb', 'exec-out', 'screencap'], capture_output=True, timeout=60).stdout
+    w, h = int.from_bytes(raw[:4], 'little'), int.from_bytes(raw[4:8], 'little')
+    counts = {}
+    for y in range(int(h * .08), int(h * .5), 2):
+        row = raw[16 + y * w * 4: 16 + (y + 1) * w * 4]
+        for x in range(0, w * 4, 8): counts[row[x:x + 3]] = counts.get(row[x:x + 3], 0) + 1
+    top = sorted(counts.items(), key=lambda i: -i[1])[:6]
+    result = counts.get(bytes([0x0B, 0x5F, 0xCC]), 0), counts.get(bytes([0xB3, 0x47, 0x00]), 0), len(counts)
+    print('  Bild', w, h, 'Drohne/Pilot/Farben', result, [(k.hex(), n) for k, n in top])
+    return result
+
+def layout():
+    for label, box in screen(): print('  LAGE', box, label[:70].replace('\n', ' ; '))
 
 failed = []
 def check(name, ok):
@@ -69,15 +85,21 @@ time.sleep(12)
 check('Demo in der Liste', shows('DEMO A') and shows('DEMO B') and shows('km/h'))
 check('Meldung', 'Neue Drohne' in shell('dumpsys', 'notification', '--noredact'))
 photo('2-demo')
+drone, pilot, variety = colours()
+check('Drohnen und Piloten auf der Karte', drone > 200 and pilot > 100)
+check('Kartenbilder geladen', variety > 60)
+layout()
 tap('DEMO A')
 check('Einzelheiten', shows('Seriennummer: DEMO0000A') and shows('EU-Klasse: C1') and shows('Pilot:'))
 time.sleep(5)
 photo('3-einzeln')
+layout()
 shell('settings', 'put', 'system', 'accelerometer_rotation', '0')
 shell('settings', 'put', 'system', 'user_rotation', '1')
 time.sleep(5)
 check('Querformat behaelt Auswahl', shows('Seriennummer'))
 photo('4-quer')
+layout()
 shell('cmd', 'uimode', 'night', 'yes'); time.sleep(5)
 photo('5-dunkel')
 shell('settings', 'put', 'system', 'user_rotation', '0'); time.sleep(5)
