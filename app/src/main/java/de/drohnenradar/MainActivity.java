@@ -24,6 +24,7 @@ import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.format.DateUtils;
 import android.text.util.Linkify;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -76,7 +77,7 @@ public class MainActivity extends Activity {
     private TextView credit, zoneLine;
     private boolean asked, locating;
     /** Karte soll zum eigenen Standort springen, sobald er feststeht. */
-    private boolean jump;
+    private static boolean jump; // ueberlebt, wenn Android die Ansicht beim Start neu aufbaut
     private static long left = -1;
 
     @Override protected void onCreate(Bundle state) {
@@ -458,10 +459,14 @@ public class MainActivity extends Activity {
         if (Zones.inGermany(lat, lon) && Zones.online(this)) {
             Zones.askGermany(lat, lon, answer -> {
                 if (isFinishing() || isDestroyed()) return;
-                if (answer != null && !answer.isEmpty()) s.append(answer).append("\nQuelle Geodaten: DFS, BKG 2026\n\n");
+                if (answer == null) s.append("Die amtliche Auskunft für Deutschland ist gerade nicht erreichbar.\n\n");
+                else if (!answer.isEmpty()) s.append(answer).append("\nQuelle Geodaten: DFS, BKG 2026\n\n");
                 zoneDialog(s);
             });
-        } else zoneDialog(s);
+        } else {
+            if (Zones.inGermany(lat, lon) && !Zones.inSwitzerland(lat, lon)) s.append("Ohne Internet gibt es für Deutschland keine Einzelheiten.");
+            zoneDialog(s);
+        }
     }
 
     private void zoneDialog(StringBuilder s) {
@@ -515,9 +520,10 @@ public class MainActivity extends Activity {
 
     private void show() {
         long now = SystemClock.elapsedRealtime();
-        if (jump && Radar.I.knowsMe()) {
+        if (jump && Radar.I.knowsMe() && map.isLayoutOccurred()) {
             map.getController().setZoom(nearZoom(Radar.I.myLat));
             map.getController().setCenter(new GeoPoint(Radar.I.myLat, Radar.I.myLon));
+            Log.i("drohnenradar", "Karte zum Standort, Zoom " + Math.round(map.getZoomLevelDouble() * 10) / 10.0);
             jump = now - Radar.I.myTime > 20_000; // war es ein alter Wert, beim frischen noch einmal
         }
         showZones();

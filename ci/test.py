@@ -67,6 +67,12 @@ def shows(part, seconds=15):
         time.sleep(1)
     return False
 
+W = 'https://uas-betrieb.de/geoservices/dipul/wms?service=WMS&version=1.1.1&srs=EPSG:3857&styles='
+def ask(url): return subprocess.run(['curl', '-s', '-m', '40', '-w', ' [%{http_code} %{content_type} %{size_download}]', url], capture_output=True).stdout.decode('utf8', 'replace')
+caps = ask('https://uas-betrieb.de/geoservices/dipul/wms?service=WMS&version=1.1.1&request=GetCapabilities')
+print('DIPUL', caps[-60:], 'EPSG:3857' in caps, 'application/json' in caps, re.findall(r'<Name>([^<]+)</Name>', caps))
+L = 'dipul:behoerden,dipul:kontrollzonen,dipul:flugbeschraenkungsgebiete'
+print('DIPUL-INFO', ask(W + '&request=GetFeatureInfo&feature_count=5&info_format=application/json&width=101&height=101&x=50&y=50&bbox=1489000,6894000,1489100,6894100&layers=' + L + '&query_layers=' + L)[:2500])
 print(adb('install', '-g', 'drohnen-radar.apk', timeout=180))
 shell('settings', 'put', 'global', 'hide_error_dialogs', '1')
 shell('cmd', 'location', 'set-location-enabled', 'true')
@@ -86,6 +92,7 @@ def zones_loaded(key, seconds=90):
         if found: print('  ', found[-1]); return True
         time.sleep(3)
     print('  ', zone_log()); return False
+check('Karte steht am Standort', shows('Flugzonen: OurAirports') or 'geladen' in text())
 check('Flugplaetze geladen', zones_loaded('Zonen plaetze'))
 check('Schutzgebiete geladen', zones_loaded('Zonen doc'))
 check('Eigene Zone am Flughafen Auckland', shows('Du bist in:') and 'Auckland' in text())
@@ -143,6 +150,6 @@ photo('6-dunkel-hoch')
 tap('Beenden')
 check('Suche beendet', shows('Suche ist aus') and 'ScanService' not in shell('dumpsys', 'activity', 'services', APP))
 log = adb('logcat', '-d').splitlines()
-for l in [l for l in log if 'drohnenradar' in l or ' E AndroidRuntime' in l][-60:]: print('LOG', l[:220])
+for l in [l for l in log if re.search(r' [IWE] drohnenradar: | E AndroidRuntime', l)][-60:]: print('LOG', l[:220])
 check('Kein Absturz', not any('Process: ' + APP in l for l in log))
 sys.exit(1 if failed else 0)
