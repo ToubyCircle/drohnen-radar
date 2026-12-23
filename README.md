@@ -51,4 +51,4 @@ Geladen wird nur für die Gegend um den eigenen Standort und den Kartenausschnit
 - `Here.java`: eigener Standort
 - `Demo.java`: erfundene Drohnen
 
-Der Build startet nur von Hand (**Actions > APK bauen > Run workflow**). Er baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases.
+Der Build startet nur von Hand (**Actions > APK bauen > Run workflow**). Er baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases. Der Signaturschlüssel liegt nur im GitHub-Secret `SIGNATUR`, nicht im Repo.
