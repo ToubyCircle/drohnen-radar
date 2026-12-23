@@ -27,6 +27,8 @@ Android erlaubt die WLAN-Suche nur etwa alle 30 Sekunden. Schneller geht es, wen
 
 **Grenzen:** Drohnen ohne Remote ID bleiben unsichtbar, darunter viele unter 250 g und die meisten Eigenbauten. Die Angaben sind nicht fälschungssicher. Verschlüsselte Steuer- und Bildsignale werden nicht gelesen. Die App speichert keine Drohnen dauerhaft: Nach 15 Minuten ohne Empfang werden sie vergessen.
 
+Die Karte bleibt auch im Dunkelmodus des Handys hell. „Dunkle Karte“ im Menü ⋮ dunkelt sie ab.
+
 ## Flugzonen
 
 | Gebiet | Quelle | Aktualisierung |

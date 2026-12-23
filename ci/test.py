@@ -151,6 +151,18 @@ shell('cmd', 'uimode', 'night', 'yes'); time.sleep(5)
 photo('5-dunkel')
 shell('settings', 'put', 'system', 'user_rotation', '0'); time.sleep(5)
 photo('6-dunkel-hoch')
+def brightness():
+    raw = subprocess.run(['adb', 'exec-out', 'screencap'], capture_output=True, timeout=60).stdout
+    w, h = int.from_bytes(raw[:4], 'little'), int.from_bytes(raw[4:8], 'little')
+    part = raw[16 + int(h * .15) * w * 4: 16 + int(h * .45) * w * 4]
+    mean = [sum(part[k::404]) / len(part[k::404]) for k in range(3)]
+    print('  HELL', [round(m) for m in mean]); return sum(mean) / 3
+check('Karte bleibt im Dunkelmodus hell', brightness() > 150)
+tap('Mehr'); tap('Dunkle Karte'); time.sleep(6)
+check('Dunkle Karte', brightness() < 110)
+photo('7-dunkle-karte')
+tap('Mehr'); tap('Dunkle Karte'); time.sleep(6)
+check('Wieder helle Karte', brightness() > 150)
 tap('Beenden')
 check('Suche beendet', shows('Suche ist aus') and 'ScanService' not in shell('dumpsys', 'activity', 'services', APP))
 log = adb('logcat', '-d').splitlines()

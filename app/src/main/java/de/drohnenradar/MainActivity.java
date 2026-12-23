@@ -4,12 +4,14 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.bluetooth.BluetoothAdapter;
+import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.RippleDrawable;
@@ -59,6 +61,13 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public class MainActivity extends Activity {
+    /** Kehrt nur die Helligkeit um und laesst die Farbtoene stehen: Wasser bleibt blau, Wald gruen. */
+    private static final float[] DARK_MAP = {
+            0.494f, -1.230f, -0.124f, 0, 237,
+            -0.366f, -0.370f, -0.124f, 0, 237,
+            -0.366f, -1.230f, 0.736f, 0, 237,
+            0, 0, 0, 1, 0};
+
     // Bleiben beim Drehen und Aufklappen erhalten
     private static Drone selected;
     private static GeoPoint centre;
@@ -115,11 +124,12 @@ public class MainActivity extends Activity {
         map.getZoomController().setVisibility(CustomZoomButtonsController.Visibility.NEVER);
         map.setVerticalMapRepetitionEnabled(false);
         map.setScrollableAreaLimitLatitude(MapView.getTileSystem().getMaxLatitude(), MapView.getTileSystem().getMinLatitude(), 0);
-        if (night()) map.getOverlayManager().getTilesOverlay().setColorFilter(TilesOverlay.INVERT_COLORS);
-        overlay = new DroneOverlay(this, d -> select(d, false));
+        if (darkMap()) map.getOverlayManager().getTilesOverlay().setColorFilter(new ColorMatrixColorFilter(DARK_MAP));
+        Context onMap = mapColours();
+        overlay = new DroneOverlay(onMap, d -> select(d, false));
         overlay.selected = selected;
         CopyrightOverlay copyright = new CopyrightOverlay(this);
-        copyright.setTextColor(getColor(R.color.muted));
+        copyright.setTextColor(onMap.getColor(R.color.muted));
         germanTiles = new MapTileProviderBasic(getApplicationContext(), new XYTileSource("dipul", 8, 18, 256, ".png", new String[]{""}) {
             @Override public String getTileURLString(long tile) {
                 double n = 1 << MapTileIndex.getZoom(tile), size = Geo.EQUATOR / n;
@@ -134,7 +144,7 @@ public class MainActivity extends Activity {
         german.setLoadingBackgroundColor(Color.TRANSPARENT);
         german.setLoadingLineColor(Color.TRANSPARENT);
         map.getOverlays().add(german);
-        zones = new ZoneOverlay(this, this::zonesAt);
+        zones = new ZoneOverlay(onMap, this::zonesAt);
         map.getOverlays().add(zones);
         map.getOverlays().add(copyright);
         map.getOverlays().add(overlay);
@@ -337,6 +347,7 @@ public class MainActivity extends Activity {
         m.getMenu().add(0, 1, 0, Demo.on ? "Demo beenden" : "Demo starten");
         m.getMenu().add(0, 2, 1, "Neue Drohnen melden").setCheckable(true).setChecked(ScanService.alerts(this));
         m.getMenu().add(0, 5, 2, "Flugzonen zeigen").setCheckable(true).setChecked(Zones.visible(this));
+        m.getMenu().add(0, 7, 3, "Dunkle Karte").setCheckable(true).setChecked(darkMap());
         m.getMenu().add(0, 6, 3, "Stand der Flugzonen");
         m.getMenu().add(0, 3, 4, "Liste leeren");
         m.getMenu().add(0, 4, 5, "Diagnose");
@@ -347,6 +358,10 @@ public class MainActivity extends Activity {
                 case 3: Demo.on = false; Radar.I.clear(false); break;
                 case 5: Zones.prefs(this).edit().putBoolean("zeigen", !i.isChecked()).apply(); break;
                 case 6: zoneInfo(); break;
+                case 7:
+                    getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("dunkleKarte", !i.isChecked()).apply();
+                    recreate();
+                    return true;
                 default: diagnosis();
             }
             show();
@@ -648,8 +663,13 @@ public class MainActivity extends Activity {
 
     // --- Bausteine ---
 
-    private boolean night() {
-        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    private boolean darkMap() { return getSharedPreferences("app", MODE_PRIVATE).getBoolean("dunkleKarte", false); }
+
+    /** Symbole und Zonen richten sich nach der Karte, nicht nach dem Dunkelmodus des Handys. */
+    private Context mapColours() {
+        Configuration c = new Configuration(getResources().getConfiguration());
+        c.uiMode = c.uiMode & ~Configuration.UI_MODE_NIGHT_MASK | (darkMap() ? Configuration.UI_MODE_NIGHT_YES : Configuration.UI_MODE_NIGHT_NO);
+        return createConfigurationContext(c);
     }
 
     private int dp(float v) { return Math.round(v * getResources().getDisplayMetrics().density); }
