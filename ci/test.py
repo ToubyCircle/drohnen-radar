@@ -86,7 +86,7 @@ adb('logcat', '-c')
 shell('am', 'start', '-W', '-n', APP + '/.MainActivity')
 for _ in range(5): time.sleep(2); adb('emu', 'geo', 'fix', '174.7850', '-37.0080')
 check('Dienst laeuft', 'ScanService' in shell('dumpsys', 'activity', 'services', APP))
-check('Hinweis ohne Drohnen', shows('Noch keine Drohne'))
+check('Hinweis ohne Drohnen', shows('Noch keine Drohne', 60)) # der Emulator ist nach dem Start manchmal langsam
 photo('1-leer')
 def zone_log(): return [l.split('drohnenradar: ', 1)[-1] for l in adb('logcat', '-d').splitlines() if 'Zonen ' in l or 'dipul' in l]
 def zones_loaded(key, seconds=90):
