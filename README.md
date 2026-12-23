@@ -51,4 +51,4 @@ Geladen wird nur für die Gegend um den eigenen Standort und den Kartenausschnit
 - `Here.java`: eigener Standort
 - `Demo.java`: erfundene Drohnen
 
-Jeder Push auf `main` baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases.
+Der Build startet nur von Hand (**Actions > APK bauen > Run workflow**). Er baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases.
