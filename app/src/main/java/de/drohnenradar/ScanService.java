@@ -209,11 +209,13 @@ public class ScanService extends Service {
             try { results = wifi.getScanResults(); } catch (RuntimeException e) { return; }
             lastWifiResults = SystemClock.elapsedRealtime();
             wifiNetworks = results.size();
-            if (Build.VERSION.SDK_INT < 30) return; // Beacon-Inhalte gibt es erst ab Android 11
             if (seenWifi.size() > 2000) seenWifi.clear();
             for (ScanResult r : results) {
                 Long before = seenWifi.put(r.BSSID, r.timestamp);
                 if (before != null && before == r.timestamp) continue; // altes Ergebnis aus dem Zwischenspeicher
+                String model = WifiName.guess(r.SSID, r.BSSID);
+                if (model != null) Radar.I.suspect("wifi:" + r.BSSID, r.SSID, model, r.level, Math.min(r.timestamp / 1000, lastWifiResults));
+                if (Build.VERSION.SDK_INT < 30) continue; // Beacon-Inhalte gibt es erst ab Android 11
                 for (ScanResult.InformationElement e : r.getInformationElements()) if (e.getId() == 221) beacon(r, e.getBytes());
             }
         }
@@ -292,7 +294,8 @@ public class ScanService extends Service {
         String where = Radar.I.fromMe(d.lat, d.lon);
         String text = (where.isEmpty() ? "" : where + " von dir") + (Double.isNaN(d.height) ? "" : (where.isEmpty() ? "" : " · ") + "Höhe " + Geo.metres(d.height));
         m.notify(d.name(), 2, new Notification.Builder(this, "neu").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle("Neue Drohne: " + d.name()).setContentText(text.isEmpty() ? "Noch keine Position" : text)
+                .setContentTitle((d.suspected() ? "Vermutlich Drohne: " : "Neue Drohne: ") + d.name())
+                .setContentText(d.suspected() ? "WLAN erkannt, Signal " + WifiName.strength(d.rssi) : text.isEmpty() ? "Noch keine Position" : text)
                 .setContentIntent(open(this)).setAutoCancel(true).setTimeoutAfter(10 * 60_000).build());
     }
 }

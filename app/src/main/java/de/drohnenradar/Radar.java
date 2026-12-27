@@ -25,18 +25,36 @@ final class Radar {
     Drone receive(String source, String via, int rssi, byte[] data, int offset, long now) {
         List<byte[]> messages = RemoteId.split(data, offset);
         if (messages.isEmpty()) return null;
-        Drone d = sources.get(source);
-        if (d == null) {
-            if (drones.size() >= MAX) return null;
-            d = new Drone();
-            d.firstSeen = now;
-            sources.put(source, d);
-            drones.add(0, d);
-        }
+        Drone d = find(source, now);
+        if (d == null) return null;
+        d.remoteId = true;
         for (byte[] m : messages) {
             if (RemoteId.type(m[0]) == RemoteId.BASIC) d = identify(d, RemoteId.basicId(m));
             RemoteId.apply(m, d, now);
         }
+        return heard(d, via, rssi, now);
+    }
+
+    /** Ein WLAN, das nach einer Drohne aussieht. Dieselbe source wie bei Remote ID im Beacon, damit beides zusammenfindet. */
+    Drone suspect(String source, String ssid, String model, int rssi, long now) {
+        Drone d = find(source, now);
+        if (d == null) return null;
+        d.wifiName = RemoteId.printable(ssid == null ? "" : ssid);
+        d.wifiModel = model;
+        return heard(d, "WLAN", rssi, now);
+    }
+
+    private Drone find(String source, long now) {
+        Drone d = sources.get(source);
+        if (d != null || drones.size() >= MAX) return d;
+        d = new Drone();
+        d.firstSeen = now;
+        sources.put(source, d);
+        drones.add(0, d);
+        return d;
+    }
+
+    private static Drone heard(Drone d, String via, int rssi, long now) {
         d.packets++;
         d.lastSeen = now;
         d.rssi = rssi;

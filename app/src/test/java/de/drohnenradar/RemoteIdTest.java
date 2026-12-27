@@ -109,14 +109,38 @@ public class RemoteIdTest {
         Radar.I.clear(false);
         Demo.start(-36.85, 174.76, 0);
         for (long t = 1000; t < 60_000; t += 1000) {
-            Drone a = Radar.I.drones.get(1);
+            Drone a = Radar.I.drones.get(2);
             double lat = a.lat, lon = a.lon, heading = a.heading;
             Demo.tick(Radar.I, t);
             double off = Math.abs(Geo.bearing(lat, lon, a.lat, a.lon) - heading);
             assertTrue("Blickrichtung passt nicht: " + off, Math.min(off, 360 - off) < 8);
         }
-        assertEquals(2, Radar.I.drones.size());
+        assertEquals(3, Radar.I.drones.size());
         Demo.stop();
         assertTrue(Radar.I.drones.isEmpty());
+    }
+
+    @Test public void guessesFromWifi() {
+        assertEquals("Ryze Tello", WifiName.guess("TELLO-A1B2C3", "aa:bb:cc:dd:ee:ff"));
+        assertEquals("Deerc", WifiName.guess("DeercFPV-123456", null));
+        assertEquals("DJI-Gerät", WifiName.guess("", "60:60:1F:01:02:03"));
+        assertEquals("DJI-Gerät", WifiName.guess("Spark-1a2b3c", "62:60:1f:01:02:03"));
+        assertNull("Router von Spark NZ", WifiName.guess("SPARK-ABC123", "10:20:30:40:50:60"));
+        assertNull(WifiName.guess("OsmoPocket-1", "60:60:1f:01:02:03"));
+        for (String s : new String[]{"FRITZ!Box 7590", "DJ Ingo", "Rukov", "Holiday Park", "", "Drone Cafe"}) assertNull(s, WifiName.guess(s, "10:20:30:40:50:60"));
+        assertNull(WifiName.guess(null, "kaputt"));
+    }
+
+    @Test public void suspicionBecomesRealWithRemoteId() {
+        Radar r = new Radar();
+        Drone d = r.suspect("wifi:1", "ANAFI-1", "Parrot Anafi", -70, 1);
+        assertTrue(d.suspected());
+        assertEquals("ANAFI-1", d.name());
+        r.receive("wifi:1", "WLAN", -70, RemoteId.pack(RemoteId.basic("XYZ", 2), RemoteId.location(47, 8, 1, 1, 1, 1, 0)), 0, 2);
+        assertEquals(1, r.drones.size());
+        assertFalse(d.suspected());
+        assertEquals("XYZ", d.name());
+        r.suspect("wifi:1", "ANAFI-1", "Parrot Anafi", -70, 3);
+        assertFalse(d.suspected());
     }
 }

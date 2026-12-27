@@ -10,6 +10,9 @@ final class Drone {
     static final long STALE = 75_000; // WLAN-Suche laeuft gedrosselt nur etwa alle 30 s
 
     String serial = "", otherId = "", operatorId = "", text = "";
+    /** Name des WLANs und vermutetes Modell, wenn die Drohne ihr eigenes Netz aufspannt. */
+    String wifiName = "", wifiModel = "";
+    boolean remoteId; // hat mindestens eine echte Remote-ID-Meldung gesendet
     int uaType, status, pilotKind, euClass, rssi, packets;
     boolean heightOverGround, demo, announced;
     double lat = Double.NaN, lon = Double.NaN, altitude = Double.NaN, altitudePressure = Double.NaN, height = Double.NaN;
@@ -19,6 +22,8 @@ final class Drone {
     final TreeSet<String> via = new TreeSet<>();
     final List<double[]> trail = new ArrayList<>();
 
+    /** Nur am WLAN erkannt: vermutlich eine Drohne, ohne jede Angabe zum Ort. */
+    boolean suspected() { return !remoteId; }
     boolean hasPosition() { return !Double.isNaN(lat); }
     boolean hasPilot() { return !Double.isNaN(pilotLat); }
     boolean stale(long now) { return now - lastSeen > STALE; }
@@ -27,6 +32,7 @@ final class Drone {
     String pilotLabel() { return pilotKind == 0 ? "Startpunkt" : "Pilot"; }
 
     String name() {
+        if (suspected()) return wifiName.isEmpty() ? wifiModel : wifiName;
         if (demo) return "DEMO " + serial.substring(Math.max(0, serial.length() - 1));
         String id = serial.isEmpty() ? otherId : serial;
         if (id.isEmpty()) return "Unbekannte Drohne";
@@ -69,6 +75,9 @@ final class Drone {
         packets += o.packets;
         announced |= o.announced;
         via.addAll(o.via);
+        remoteId |= o.remoteId;
+        if (wifiName.isEmpty()) wifiName = o.wifiName;
+        if (wifiModel.isEmpty()) wifiModel = o.wifiModel;
         if (serial.isEmpty()) serial = o.serial;
         if (otherId.isEmpty()) otherId = o.otherId;
         if (operatorId.isEmpty()) operatorId = o.operatorId;

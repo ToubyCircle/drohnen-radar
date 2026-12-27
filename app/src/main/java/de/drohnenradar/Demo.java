@@ -1,6 +1,6 @@
 package de.drohnenradar;
 
-/** Zwei erfundene Drohnen, damit sich die App ohne echte Drohne ausprobieren laesst. Laeuft durch den echten Decoder. */
+/** Zwei erfundene Drohnen und ein erfundenes Drohnen-WLAN, damit sich die App ohne echte Drohne ausprobieren laesst. Laeuft durch den echten Decoder. */
 final class Demo {
     static boolean on;
     private static double lat, lon;
@@ -25,6 +25,8 @@ final class Demo {
         double t = (now - start) / 1000.0;
         fly(radar, now, "A", t / 25, 180, 260, 45, 1);
         fly(radar, now, "B", -t / 40 + 2, 320, -300, 80, 0);
+        Drone d = radar.suspect("demo:wlan", "TELLO-DEMO", WifiName.guess("TELLO-DEMO", null), -68, now);
+        if (d != null) d.demo = true;
     }
 
     private static void fly(Radar radar, long now, String name, double angle, double radius, double east, double height, int pilotKind) {

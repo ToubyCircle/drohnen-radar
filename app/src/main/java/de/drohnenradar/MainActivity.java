@@ -547,14 +547,16 @@ public class MainActivity extends Activity {
         overlay.selected = selected;
 
         String problem = problem();
-        long active = drones.stream().filter(d -> !d.stale(now)).count();
+        long active = drones.stream().filter(d -> !d.stale(now) && !d.suspected()).count();
+        long maybe = drones.stream().filter(d -> !d.stale(now) && d.suspected()).count();
         set(toggle, ScanService.running ? "Beenden" : "Starten");
         status.setTextColor(getColor(problem != null ? R.color.warn : R.color.text));
         set(status, problem != null ? problem : !ScanService.running ? "Suche ist aus"
-                : active == 0 ? "Suche läuft …" : active == 1 ? "1 Drohne in Reichweite" : active + " Drohnen in Reichweite");
+                : active == 0 ? (maybe == 0 ? "Suche läuft …" : maybe + " vermutlich in Reichweite")
+                : (active == 1 ? "1 Drohne in Reichweite" : active + " Drohnen in Reichweite") + (maybe == 0 ? "" : ", " + maybe + " vermutlich"));
 
         empty.setVisibility(drones.isEmpty() ? View.VISIBLE : View.GONE);
-        set(empty, "Noch keine Drohne empfangen.\n\nDie App zeigt nur Drohnen, die Remote ID senden. Viele kleine und selbst gebaute Drohnen tun das nicht."
+        set(empty, "Noch keine Drohne empfangen.\n\nMit Position zeigt die App nur Drohnen, die Remote ID senden. Manche Kameradrohnen erkennt sie am WLAN, dann ohne Position. Selbst gebaute FPV-Drohnen bleiben meist unsichtbar."
                 + "\n\nZum Ausprobieren: ⋮ → Demo starten");
         for (Drone d : new ArrayList<>(rows.keySet())) if (!drones.contains(d)) list.removeView(rows.remove(d).box);
         for (int i = drones.size() - 1; i >= 0; i--) { // neueste zuletzt eingefuegt, also oben
@@ -613,7 +615,7 @@ public class MainActivity extends Activity {
             set(age, Geo.ago(now - d.lastSeen));
             String away = Radar.I.fromMe(d.lat, d.lon);
             line.setTextColor(getColor(stale ? R.color.muted : R.color.text));
-            set(line, !d.hasPosition() ? "Noch keine Position" : (away.isEmpty() ? "" : away + " · ")
+            set(line, d.suspected() ? "Vermutlich Drohne · Signal " + WifiName.strength(d.rssi) : !d.hasPosition() ? "Noch keine Position" : (away.isEmpty() ? "" : away + " · ")
                     + "Höhe " + Geo.metres(Double.isNaN(d.height) ? d.bestAltitude() : d.height) + (Double.isNaN(d.height) ? " ü. M." : "") + " · " + Geo.kmh(d.speed));
             more.setVisibility(open ? View.VISIBLE : View.GONE);
             actions.setVisibility(open ? View.VISIBLE : View.GONE);
@@ -627,6 +629,13 @@ public class MainActivity extends Activity {
         private String details() {
             StringBuilder s = new StringBuilder();
             if (d.demo) s.append("Erfundene Drohne zum Ausprobieren\n");
+            if (d.suspected()) {
+                s.append("Nur am WLAN erkannt. Es kann auch eine Fernsteuerung, eine Kamera oder ein Router mit ähnlichem Namen sein. Position und Pilot sind nicht bekannt.\n");
+                add(s, "Vermutetes Modell", d.wifiModel);
+                add(s, "Signal", d.rssi + " dBm. Wird es stärker, kommst du näher.");
+                return s.toString().trim();
+            }
+            add(s, "WLAN", d.wifiName);
             add(s, "Status", d.statusName());
             add(s, d.pilotLabel(), !d.hasPilot() ? "nicht gesendet" : pilotWhere());
             add(s, d.heightOverGround ? "Höhe über Grund" : "Höhe über Startpunkt", Double.isNaN(d.height) ? "" : Geo.metres(d.height));

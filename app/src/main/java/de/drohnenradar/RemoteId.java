@@ -101,8 +101,10 @@ final class RemoteId {
         int end = from;
         while (end < from + length && m[end] != 0) end++;
         // Funkdaten sind fremde Daten: Steuerzeichen gehoeren nicht in die Anzeige
-        return new String(m, from, end - from, StandardCharsets.UTF_8).replaceAll("[\\p{Cntrl}\\p{Cf}]", "").trim();
+        return printable(new String(m, from, end - from, StandardCharsets.UTF_8));
     }
+
+    static String printable(String s) { return s.replaceAll("[\\p{Cntrl}\\p{Cf}]", "").trim(); }
 
     private static double altitude(short raw) {
         int v = raw & 0xFFFF;

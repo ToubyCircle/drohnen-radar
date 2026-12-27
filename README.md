@@ -21,6 +21,8 @@ Ohne Internet zeigt die Karte die Ausschnitte, die vorher schon angesehen wurden
 | WLAN-Beacon | Android 11 oder neuer |
 | WLAN NAN | je nach Modell |
 
+Zusätzlich erkennt die App WLANs, die nach einer Kameradrohne aussehen, am Namen (etwa `TELLO-…`) oder am Hersteller der Funkadresse. Sie stehen als „Vermutlich Drohne“ in der Liste, ohne Position. Netze namens `Spark-…` zählen nicht am Namen, weil in Neuseeland viele Router so heißen.
+
 „Diagnose“ im Menü ⋮ zeigt, was das Handy kann und wie viel empfangen wurde.
 
 Android erlaubt die WLAN-Suche nur etwa alle 30 Sekunden. Schneller geht es, wenn in den Entwickleroptionen die Drosselung der WLAN-Suche ausgeschaltet ist.
@@ -49,6 +51,7 @@ Geladen wird nur für die Gegend um den eigenen Standort und den Kartenausschnit
 - `MainActivity.java`, `DroneOverlay.java`: Karte und Liste
 - `Zones.java`, `ZoneReader.java`, `Zone.java`, `ZoneOverlay.java`, `ZoneJob.java`: Flugzonen laden, lesen und zeichnen
 - `Here.java`: eigener Standort
+- `WifiName.java`: Vermutung anhand des WLANs
 - `Demo.java`: erfundene Drohnen
 
 Jeder Push auf `main` baut die APK, testet sie im Emulator und veröffentlicht sie unter Releases. Der Signaturschlüssel liegt nur im GitHub-Secret `SIGNATUR`, nicht im Repo.
