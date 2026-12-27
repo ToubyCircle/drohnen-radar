@@ -215,8 +215,8 @@ public class ScanService extends Service {
                 if (before != null && before == r.timestamp) continue; // altes Ergebnis aus dem Zwischenspeicher
                 String model = WifiName.guess(r.SSID, r.BSSID);
                 if (model != null) Radar.I.suspect("wifi:" + r.BSSID, r.SSID, model, r.level, Math.min(r.timestamp / 1000, lastWifiResults));
-                if (Build.VERSION.SDK_INT < 30) continue; // Beacon-Inhalte gibt es erst ab Android 11
-                for (ScanResult.InformationElement e : r.getInformationElements()) if (e.getId() == 221) beacon(r, e.getBytes());
+                if (Build.VERSION.SDK_INT >= 30) // Beacon-Inhalte gibt es erst ab Android 11
+                    for (ScanResult.InformationElement e : r.getInformationElements()) if (e.getId() == 221) beacon(r, e.getBytes());
             }
         }
     };
