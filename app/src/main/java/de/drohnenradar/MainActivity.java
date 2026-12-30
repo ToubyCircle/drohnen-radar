@@ -379,6 +379,18 @@ public class MainActivity extends Activity {
         showAll();
     }
 
+    private String carDiagnosis() {
+        String version;
+        try { version = getPackageManager().getPackageInfo("com.google.android.projection.gearhead", 0).versionName; }
+        catch (PackageManager.NameNotFoundException e) { version = null; }
+        long shown = getSharedPreferences("app", MODE_PRIVATE).getLong("imAuto", 0);
+        boolean notices = getSystemService(android.app.NotificationManager.class).areNotificationsEnabled() && ScanService.alerts(this);
+        return "Android Auto: " + (version == null ? "nicht installiert" : "Version " + version) + ", " + (Notices.inCar(this) ? "gerade verbunden" : "gerade nicht verbunden")
+                + "\nAndroid " + Build.VERSION.RELEASE + (Build.VERSION.SDK_INT >= 35 ? ": reicht für die Karte im Stand" : ": zu alt für die Karte, nötig ist 15")
+                + "\nMeldungen: " + (notices ? "erlaubt" : "ausgeschaltet")
+                + "\nKarte im Auto geöffnet: " + (shown == 0 ? "noch nie" : DateUtils.getRelativeTimeSpanString(shown, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS));
+    }
+
     private void diagnosis() {
         BluetoothAdapter b = ScanService.adapter(this);
         String wifiAge = ScanService.lastWifiResults == 0 ? "noch kein Ergebnis"
@@ -391,6 +403,7 @@ public class MainActivity extends Activity {
                 + "\n\nWLAN NAN: " + (!ScanService.supportsNan(this) ? "kann dieses Handy nicht" : ScanService.nanOn ? "sucht" : "sucht nicht")
                 + "\nEmpfangen: " + ScanService.nanPackets
                 + (ScanService.throttled ? "\n\nAndroid erlaubt die WLAN-Suche nur etwa alle 30 Sekunden. Schneller geht es, wenn du in den Entwickleroptionen „Drosselung der WLAN-Suche“ ausschaltest." : "");
+        s += "\n\n" + carDiagnosis();
         new AlertDialog.Builder(this).setTitle("Diagnose · Version " + BuildConfig.VERSION_NAME).setMessage(s).setPositiveButton("Schließen", null).show();
     }
 
