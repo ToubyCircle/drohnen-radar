@@ -20,7 +20,16 @@
     <uses-feature android:name="android.hardware.wifi.aware" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
+    <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
+
+    <!-- Darf fragen, ob das Handy mit Android Auto verbunden ist. -->
+    <queries>
+        <provider android:authorities="androidx.car.app.connection" />
+    </queries>
+
+    <!-- Als Spiel gekennzeichnet, weil Android Auto geparkte Apps nur in dieser Kategorie zeigt. -->
     <application
+        android:appCategory="game"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -34,6 +43,23 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity
+            android:name=".CarActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:resizeableActivity="true"
+            android:taskAffinity="de.drohnenradar.auto">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.CAR_LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+        <service
+            android:name=".NoticeService"
+            android:exported="false" />
         <service
             android:name=".ScanService"
             android:exported="false"

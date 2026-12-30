@@ -31,6 +31,13 @@ Android erlaubt die WLAN-Suche nur etwa alle 30 Sekunden. Schneller geht es, wen
 
 Die Karte bleibt auch im Dunkelmodus des Handys hell. „Dunkle Karte“ im Menü ⋮ dunkelt sie ab.
 
+## Android Auto
+
+- **Meldungen** erscheinen auch während der Fahrt und werden vorgelesen. Eine beliebige Antwort liefert Entfernung und Richtung neu.
+- **Karte und Liste** gibt es im Stand als „geparkte App“ (ab Android 15). Während der Fahrt lässt Android Auto das bei selbst installierten Apps nicht zu. Damit Android Auto die App überhaupt zeigt, ist sie als Spiel gekennzeichnet.
+
+Einmalig nötig: Android-Auto-Einstellungen am Handy öffnen, zehnmal auf „Version“ tippen, dann unter ⋮ → Entwicklereinstellungen „Unbekannte Quellen“ einschalten. Die Suche muss vor der Fahrt am Handy laufen.
+
 ## Flugzonen
 
 | Gebiet | Quelle | Aktualisierung |
@@ -51,6 +58,7 @@ Geladen wird nur für die Gegend um den eigenen Standort und den Kartenausschnit
 - `MainActivity.java`, `DroneOverlay.java`: Karte und Liste
 - `Zones.java`, `ZoneReader.java`, `Zone.java`, `ZoneOverlay.java`, `ZoneJob.java`: Flugzonen laden, lesen und zeichnen
 - `Here.java`: eigener Standort
+- `Notices.java`, `NoticeService.java`, `CarActivity.java`: Meldungen und Android Auto
 - `WifiName.java`: Vermutung anhand des WLANs
 - `Demo.java`: erfundene Drohnen
 

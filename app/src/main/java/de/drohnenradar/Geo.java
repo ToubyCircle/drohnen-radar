@@ -40,6 +40,11 @@ final class Geo {
         return names[(int) Math.round(degrees / 45) % 8];
     }
 
+    static String direction(double degrees) {
+        String[] names = {"Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten"};
+        return names[(int) Math.round(degrees / 45) % 8];
+    }
+
     static String metres(double m) {
         if (Double.isNaN(m)) return "–";
         return m < 1000 ? Math.round(m) + " m" : String.format(Locale.GERMAN, "%.1f km", m / 1000);

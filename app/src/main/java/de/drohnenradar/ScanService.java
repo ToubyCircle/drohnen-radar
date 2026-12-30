@@ -1,6 +1,5 @@
 package de.drohnenradar;
 
-import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -135,7 +134,7 @@ public class ScanService extends Service {
             wifi(now);
             nan(now);
             if (Demo.on) Demo.tick(Radar.I, now);
-            for (Drone d : Radar.I.tick(now)) alert(d);
+            for (Drone d : Radar.I.tick(now)) if (alerts(ScanService.this)) Notices.show(ScanService.this, d, false);
             main.postDelayed(this, 1000);
         }
     };
@@ -272,7 +271,7 @@ public class ScanService extends Service {
 
     // --- Meldungen ---
 
-    private static PendingIntent open(Context c) {
+    static PendingIntent open(Context c) {
         return PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
     }
 
@@ -285,17 +284,4 @@ public class ScanService extends Service {
     }
 
     static boolean alerts(Context c) { return c.getSharedPreferences("app", MODE_PRIVATE).getBoolean("melden", true); }
-
-    private void alert(Drone d) {
-        if (!alerts(this)) return;
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return;
-        NotificationManager m = getSystemService(NotificationManager.class);
-        m.createNotificationChannel(new NotificationChannel("neu", "Neue Drohne", NotificationManager.IMPORTANCE_HIGH));
-        String where = Radar.I.fromMe(d.lat, d.lon);
-        String text = (where.isEmpty() ? "" : where + " von dir") + (Double.isNaN(d.height) ? "" : (where.isEmpty() ? "" : " · ") + "Höhe " + Geo.metres(d.height));
-        m.notify(d.name(), 2, new Notification.Builder(this, "neu").setSmallIcon(R.drawable.ic_stat)
-                .setContentTitle((d.suspected() ? "Vermutlich Drohne: " : "Neue Drohne: ") + d.name())
-                .setContentText(d.suspected() ? "WLAN erkannt, Signal " + WifiName.strength(d.rssi) : text.isEmpty() ? "Noch keine Position" : text)
-                .setContentIntent(open(this)).setAutoCancel(true).setTimeoutAfter(10 * 60_000).build());
-    }
 }
