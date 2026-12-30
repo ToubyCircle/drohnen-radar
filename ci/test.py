@@ -17,6 +17,13 @@ def screen():
                 texts = [re.search(k + r'="([^"]*)"', node)[1] for k in (' text', 'content-desc')]
                 label = html.unescape(' / '.join(t for t in texts if t))
                 if label: out.append((label, [int(v) for v in re.findall(r'\d+', re.search(r'bounds="([^"]*)"', node)[1])]))
+            wait = [b for t, b in out if t == 'Wait']
+            if wait and any("isn't responding" in t and 'Drohnen' not in t for t, _ in out): # fremde App haengt, z. B. der Startbildschirm
+                print('  fremdes Fehlerfenster geschlossen:', out[0][0])
+                x1, y1, x2, y2 = wait[0]
+                shell('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+                time.sleep(2)
+                continue
             return out
         time.sleep(1)
     return []
